@@ -6,7 +6,7 @@
 | 运动类别 | 通用 |
 | 来源 | 模型生成(Claude Opus 5.5) |
 | 状态 | **待核验** |
-| 版本 | v1 |
+| 版本 | v3 |
 | 语言 | zh |
 
 ## 核心陈述
@@ -65,18 +65,18 @@
 
 | 论断 | 出处 | 证据强度 |
 |---|---|---|
-| 核心肌群的组成与稳定脊柱的作用 | 出处待补(运动生理学 / 脊柱生物力学教材) | 待补 |
-| "整圈收紧"(腹部支撑)优于"只把肚子吸进去" | McGill 关于腹部支撑与腹部内收的研究(**出处待核验**) | 待核验;**存在争议**,见下方 |
-| 屏气用力会使血压短时显著升高 | 出处待补 | 待补 |
-| 平板支撑、侧桥、鸟狗式作为核心稳定练习 | McGill 推荐的三项练习常被引用(**出处待核验**) | 待核验 |
+| 核心的**通常理解**(腹部前侧与两侧、背部沿脊柱、盆底、膈肌,像一只把脊柱围住的"桶")与它在用力时稳定躯干、传力的作用 | **无单一权威出处**——这属于运动生理学与脊柱生物力学**教材里的通行说法**,不是某一篇论文的结论;本领域没有可指名的一手文献(PubMed / Crossref 查不到相应的综述)。⇒ 单元正文因此写成"**通常认为**核心包括……"这种**不把通行说法说成定论**的措辞;**核验人请判断**:这种措辞是否可接受,还是要把这一段改成不给定义的写法。另:上面 McGill 2009 与 Hodges & Richardson 1996 两条**支撑的是具体机制与测量**,不是"核心由哪些肌肉组成"这个说法本身 | 教材通行说法(无一手文献) |
+| "整圈收紧"(腹部支撑)会增强腹斜肌的激活 | McGill SM, Karpowicz A. *Exercises for spine stabilization: motion/motor patterns, stability progressions, and clinical technique*. Archives of Physical Medicine and Rehabilitation, 2009, 90(1):118–126, doi:10.1016/j.apmr.2008.06.026, PMID 19154838。原文(已核):"bracing of the abdominal wall enhanced activation of the obliques";该研究量化的是**卷腹、侧桥、鸟狗式**三种动作的肌电与脊柱姿势(8 名健康男性)。**注意**:它比的是不同动作形式与**纠正手法**下的激活,**没有**直接比较"整圈收紧"与"肚脐内收"两种做法 ⇒ 见下方争议表 | 实验研究(肌电) |
+| 屏气用力(屏气动作)会使血压短时显著升高,抗阻训练中应避免 | ① **ACSM 的抗阻训练安全守则**(Pollock 等 1998 的立场声明,八条守则之一):"Never hold your breath while strength training, since holding your breath can raise your blood pressure to an unsafe level."( Pollock ML 等. *ACSM Position Stand: The Recommended Quantity and Quality of Exercise for Developing and Maintaining Cardiorespiratory and Muscular Fitness, and Flexibility in Healthy Adults*. Medicine & Science in Sports & Exercise, 1998, 30(6):975–991, doi:10.1097/00005768-199806000-00032) ② **实测**:Zebrowska A, Gasior Z, Jastrzebski D. *Cardiovascular effects of the valsalva maneuver during static arm exercise in elite power lifting athletes*. Advances in Experimental Medicine and Biology, 2013, 755:335–342, doi:10.1007/978-94-007-4546-9_42, PMID 22826084 —— 9 名力量训练运动员在静态动作中做 屏气动作,收缩压**显著升高**(与 10 名同龄无训练者相比) | 专家共识(ACSM 守则)+ 实验研究 |
+| 平板支撑、侧桥、鸟狗式作为核心稳定练习 | McGill SM, Karpowicz A. *Exercises for spine stabilization: motion/motor patterns, stability progressions, and clinical technique*. Archives of Physical Medicine and Rehabilitation, 2009, 90(1):118–126, doi:10.1016/j.apmr.2008.06.026, PMID 19154838。原文题名即含 "the curl-up, side-bridge, and birddog exercises"(已核)。**注意**:该研究测的是这些动作的**肌电激活与脊柱姿势**,不是它们预防腰痛的效果(那是下面争议表那条的事) | 实验研究(肌电) |
 
 ## 争议
 
 | 观点 | 支持证据 | 目前共识程度 |
 |---|---|---|
 | 收紧核心应"整圈绷紧"(腹部支撑) | McGill 等脊柱生物力学研究(待核验) | 两种方法在康复与训练领域都有支持者,**尚无定论** |
-| 收紧核心应"把肚脐向内收"(腹部内收,强调深层腹横肌) | Hodges、Richardson 等关于腹横肌的研究(**出处待核验**) | 同上 |
-| 核心训练能预防或缓解腰痛 | 流传很广 | **有争议,且属于康复与治疗,超出本领域范围**。有系统综述认为,对慢性腰痛,专门的稳定性训练并不比一般运动更有效(**出处待核验**) |
+| 收紧核心应"把肚脐向内收"(腹部内收,强调深层腹横肌) | Hodges PW, Richardson CA. *Inefficient muscular stabilization of the lumbar spine associated with low back pain: a motor control evaluation of transversus abdominis*. Spine, 1996, 21(22):2640–2650, doi:10.1097/00007632-199611150-00014, PMID 8961451。原文(已核):腹横肌**总是最先启动**的肌肉,不受运动方向影响;腰痛患者这部分协调存在功能障碍(15 名患者 vs 15 名对照,已核) | 实验研究(肌电) |
+| 核心训练能预防或缓解腰痛 | 流传很广 | **有争议,且属于康复与治疗,超出本领域范围**。Wang XQ 等的荟萃分析(PLoS ONE, 2012, 7(12):e52082, doi:10.1371/journal.pone.0052082, PMID 23284879,PROSPERO 注册号 CRD42011001717;纳入 5 项 RCT、414 人)的结论(已核原文)���**短期随访时专门的稳定性训练在减轻疼痛上优于一般运动**(均数差 −1.29,95% CI −2.47~−0.11,P = 0.003),**但 6 个月与 12 个月时疼痛没有显著差异**(P = 0.26 与 P = 0.25)。⇒ 所以"专门的稳定性训练并不比一般运动更有效"这个说法**过于笼统**:它只对**长期**成立,短期反而更好。单元若要引用,应按这个措辞 |
 
 ## 核验要点(给人类审查者)
 
