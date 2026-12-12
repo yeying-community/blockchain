@@ -32,15 +32,39 @@
 (当前这条链上没有一句话是"读者不懂比与比例所以不懂这条")。
 域编号一旦定下不能改(`u8` 编号,`[[domains]]` 按编号排),所以现在没单元时定好。
 
+## 目录结构:一个域一个目录
+
+```
+docs/pilot/base-science/
+  physics/     域 4:base-torque · base-balance · base-work-energy
+  biology/     域 5:base-muscle-force · base-energy-stores
+```
+
+词表里每个领域的 `drafts` 字段写的是**相对 `docs/pilot/` 的路径**
+(域 4 是 `base-science/physics`),所以 `./cmd knowledge` 与 `zx publish` 都能找到。
+
+`zx publish` 是**整个目录一起发**的,而一个目录里的单元属于同一个域,
+所以按域分目录:
+
+```sh
+./tools/zx --account 你的编号 --key 你的密钥.json publish docs/pilot/base-science/physics --domain 4
+./tools/zx --account 你的编号 --key 你的密钥.json publish docs/pilot/base-science/biology --domain 5
+```
+
+> **以后域多了怎么办**:现在按目录分,是因为改 `zx publish` 让它读
+> 单元自己声明的「领域」要动工具。域还会继续增加(数学、化学…),
+> 到那时候把「领域」加进单元的元信息表(它已经声明「层级」了),
+> 一个目录装下所有域更省事。**这一轮先不动工具。**
+
 ## 当前草稿(5 个,全部待核验)
 
 | 单元 | 层 | 域 | 依据 |
 |---|---|---|---|
-| [力矩:力怎么让身体转动](base-torque.md) | 基础 | 4 物理 | 空 |
-| [平衡:什么时候身体会转动](base-balance.md) | 基础 | 4 物理 | 空 |
-| [功与能量:做一件力气活要花多少能量](base-work-energy.md) | 基础 | 4 物理 | 空 |
-| [肌肉怎么产生力](base-muscle-force.md) | 基础 | 5 生物 | 空 |
-| [身体怎么储存和调用能量](base-energy-stores.md) | 基础 | 5 生物 | 空 |
+| [力矩:力怎么让身体转动](physics/base-torque.md) | 基础 | 4 物理 | 空 |
+| [平衡:什么时候身体会转动](physics/base-balance.md) | 基础 | 4 物理 | 空 |
+| [功与能量:做一件力气活要花多少能量](physics/base-work-energy.md) | 基础 | 4 物理 | 空 |
+| [肌肉怎么产生力](biology/base-muscle-force.md) | 基础 | 5 生物 | 空 |
+| [身体怎么储存和调用能量](biology/base-energy-stores.md) | 基础 | 5 生物 | 空 |
 
 ## 为什么是这五个
 
@@ -66,6 +90,16 @@
 - 肌肉效率的"20%–25%"——查不到能直接支撑的一手出处,所以只写"远大于"；
 - 糖原超冲的机制——2025 年那篇系统综述自己说"幅度与机制仍不清楚",
   所以单元如实写"机制尚有不确定"。
+
+## 核验这些单元
+
+完整的核验方法见 **[`testnet/REVIEWER-GUIDE-BASE-SCIENCE.md`](../../../testnet/REVIEWER-GUIDE-BASE-SCIENCE.md)**。
+
+要点:
+- **每条论断都要有一手出处**——"教材里都这么写"不算;
+- 核验要点是**具体的技术问题**(定义/公式的适用范围),不是措辞;
+- **至少 2 位不同的人**核同一条,优先让能读懂该学科的人核;
+- 有一条**规则本身的缺口**要一起回答:基础学科层内部的依赖要不要进「依据」。
 
 ## 核验这些单元要注意的
 
