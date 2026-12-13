@@ -43,24 +43,36 @@ curl -s --max-time 10 https://blockchain.yeying.pub/rpc/info?format=json | head 
 echo "  (应当能看到 probation_blocks —— 有就说明新二进制在跑)"
 
 step "2/5 激活域 $DOMAIN"
-H="$(curl -s --max-time 10 https://blockchain.yeying.pub/rpc/height | tr -dc 0-9)"
-H=$(( (H + 7200) / 100 * 100 + 100 ))     # 领先 7200 块(约 2.5 小时)、取整百
-echo "  激活高度:$H(当前 $((H - 7200)) 附近)"
+# 高度一次算好:领先 7200 块(约 2.5 小时)、取整百。
+# 排多个域时每个错开 1200 块(≈25 分钟),域 4 先到、域 5 次之。
+CUR_H="$(curl -s --max-time 10 https://blockchain.yeying.pub/rpc/height | tr -dc 0-9)"
+H=$(( (CUR_H + 7200) / 100 * 100 + 100 ))     # 领先 7200 块、取整百
+echo "  当前高度:$CUR_H → 激活高度:$H"
 bash deploy/activate-domain.sh --id "$DOMAIN" --height "$H" --dry-run || exit 1
 read -r -p "  dry-run 输出对吗?回车继续 / n 取消: " ans
 case "$ans" in "" ) ;; * ) echo "已取消"; exit 1 ;; esac
 bash deploy/activate-domain.sh --id "$DOMAIN" --height "$H" || exit 1
-echo "  已排期。域在高度 $H 起可用。"
+echo "  已排期。域 $DOMAIN 在高度 $H 起可用。"
 
-step "3/5 等域激活(高度到了 next 里会出现 $DOMAIN)"
-for i in $(seq 1 120); do
-  NEXT="$(curl -s --max-time 10 https://blockchain.yeying.pub/rpc/domains?format=json \
-    | python3 -c "import json,sys;print(' '.join(json.load(sys.stdin).get('next',[])))")"
-  case " $NEXT " in
-    *" $DOMAIN "*) echo "  域 $DOMAIN 已激活"; break ;;
+step "3/5 等域激活(高度到了 $DOMAIN 就会出现在 domains 里)"
+# 注意判据:**domains**(现在有效的)而不是 next。
+# next = 有效域(height+1),新域只在**激活高度前 1 块**才出现在 next 里;
+# 等 next 会一直等到它已经激活——那时就该看 domains 了。
+# (activate-domain.sh 的注释里也是这么说的。)
+for i in $(seq 1 150); do
+  NOW="$(curl -s --max-time 10 https://blockchain.yeying.pub/rpc/domains?format=json \
+    | python3 -c "import json,sys;print(' '.join(json.load(sys.stdin).get('domains',[])))")"
+  case " $NOW " in
+    *" $DOMAIN "*) echo "  域 $DOMAIN 已激活(高度 $H)"; break ;;
   esac
   sleep 60
 done
+case " $NOW " in
+  *" $DOMAIN "*) ;;
+  *) echo "!! 等了 150 分钟还没激活。先查:高度到 $H 了没有?节点是不是都在跑?" >&2
+     echo "!! 链数据没被动,域没激活前发单元会被拒(域 $DOMAIN not registered)。" >&2
+     exit 1 ;;
+esac
 
 step "4/5 发布 $DIR 的单元"
 ./tools/zx --account "$ACCT" --key "$KEY" --yes publish "$DIR" --domain "$DOMAIN" || exit 1
