@@ -15,7 +15,6 @@ async function j(path) {
   return r.json();
 }
 const el = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
 const short = (h) => h && h.length > 16 ? h.slice(0,10) + "…" + h.slice(-6) : (h||"");
 function setView(html) { el("view").innerHTML = "<div class='body'>" + html + "</div>"; }
 function card(k, v) { return `<div class='card'><div class='k'>${k}</div><div class='v'>${v}</div></div>`; }
@@ -28,7 +27,10 @@ async function connect() {
     el("conn").textContent = "connected"; el("conn").className = "mut";
     renderTabs();
     const deep = /^#unit\/(\d+)$/.exec(location.hash);   // shareable link: …/#unit/3
-    if (deep) showUnit(deep[1]); else showTab("knowledge");
+    // 当前视图从 ?view= 读(共享链接、刷新后还在同一个视图)
+    const want = new URLSearchParams(location.search).get("view");
+    const startTab = want && TABS.some(([t]) => t === want) ? want : "knowledge";
+    if (deep) showUnit(deep[1]); else showTab(startTab);
     if (timer) clearInterval(timer);
     timer = setInterval(refreshOverview, 4000);  // poll chain tip
     refreshOpsBanner(); setInterval(refreshOpsBanner, 60000);
@@ -69,7 +71,7 @@ async function refreshOverview() {
 }
 
 const TABS = [
-  ["knowledge", "Knowledge"], ["terrain", "认知地图"], ["gaps", "缺口"], ["blocks", "Blocks"], ["tx", "Tx lookup"],
+  ["knowledge", "Knowledge"], ["foundation", "地基"], ["terrain", "认知地图"], ["gaps", "缺口"], ["blocks", "Blocks"], ["tx", "Tx lookup"],
   ["account", "Account"], ["graph", "Graph"],
   ["cnfts", "cNFTs"], ["validators", "Validators"], ["staking", "Staking"],
   ["proposals", "Governance"], ["supply", "Supply"],
@@ -80,7 +82,18 @@ function renderTabs() {
 }
 function showTab(k) {
   TABS.forEach(([t]) => { const b = el("tab-"+t); if (b) b.className = (t===k ? "on" : ""); });
-  ({ knowledge:tabKnowledge, terrain:() => window.ZXTerrain ? ZXTerrain.show() : setView("<span class='mut'>认知地图未加载</span>"),
+  // 当前视图记在 URL 的 ?view= 里 —— 刷新(或者改了 ?domain= 之后重载)还在同一个视图。
+  // 不记的话,选了"只看域 2"再刷新就回到 Knowledge,图没了。
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.get("view") !== k) {
+      u.searchParams.set("view", k);
+      history.replaceState(null, "", u.toString());
+    }
+  } catch (_) { /* URL 不可改就算了,不影响功能 */ }
+  ({ knowledge:tabKnowledge,
+     foundation:() => window.ZXFoundation ? ZXFoundation.show() : setView("<span class='mut'>地基视图未加载</span>"),
+     terrain:() => window.ZXTerrain ? ZXTerrain.show() : setView("<span class='mut'>认知地图未加载</span>"),
      gaps:() => window.ZXExplore ? ZXExplore.showGaps() : setView("<span class='mut'>缺口视图未加载</span>"),
      blocks:tabBlocks, tx:tabTx, account:tabAccount, graph:tabGraph, validators:tabValidators,
      staking:tabStaking, proposals:tabProposals, cnfts:tabCnfts, supply:tabSupply })[k]();
@@ -309,13 +322,12 @@ async function fetchBody(hash) {
   return p;
 }
 function bodyTitle(text) { const m = /^#\s+(.+)$/m.exec(text); return m ? m[1].trim() : ""; }
-// Minimal, escape-first markdown (headings, tables, lists, quotes, code, **bold**, `code`, links).
-function mdInline(s) {
-  return esc(s)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, "<a href='$2' rel='noopener noreferrer' target='_blank'>$1</a>");
-}
+// 行内 markdown、按节切分与转义:**在 md-util.js 里**(浏览器端与 node 测试共用一份,
+// 免得测试里复制的那份与实现不一致)。下面这三个名字直接用共用模块的。
+//   esc(s)           HTML 转义
+//   mdInline(s)      行内 markdown + DOI/ISBN 自动链接化
+//   splitSections(t) 按 `## ` 把正文切成节
+const { esc, mdInline, splitSections } = window.ZXMd;
 function renderMd(text) {
   const lines = text.replace(/\r\n/g, "\n").split("\n"), out = [];
   let i = 0;
@@ -592,3 +604,7 @@ window.addEventListener("hashchange", () => {
 // Wire up the Connect button and auto-connect on load (default "/rpc" proxy).
 document.getElementById("connectBtn").addEventListener("click", connect);
 connect();
+
+// 给别的视图用(地基视图要打开单元、读正文、拿领域名)。
+// ⚠ 这些是**同一个页面**里的模块,共用一份实现 —— 不要在 foundation.js 里复制。
+window.ZXApp = { showUnit, fetchBody, esc, mdInline, splitSections, DOMAIN_ZH, loadDomains };

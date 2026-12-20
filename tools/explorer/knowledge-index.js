@@ -263,39 +263,51 @@ class KnowledgeIndex {
 
   /** 某单元的上游(谁建立在它之上),按距离分层。 */
   upstream(id, maxDepth = 3) {
-    const { up } = this.graph();
-    const out = [];
-    let frontier = [String(id)];
-    const seen = new Set(frontier);
-    for (let depth = 1; depth <= maxDepth && frontier.length; depth++) {
-      const next = [];
-      for (const f of frontier) {
-        for (const e of up.get(f) || []) {
-          if (seen.has(e.from)) continue;
-          seen.add(e.from);
-          next.push(e.from);
-          out.push({ unit: e.from, depth, via: f, kind: e.kind });
-        }
-      }
-      frontier = next;
-    }
-    return out;
+    return this._walk("up", id, maxDepth, null);
   }
 
   /** 某单元的地基(它建立在谁之上),按距离分层。 */
   downstream(id, maxDepth = 3) {
-    const { down } = this.graph();
+    return this._walk("down", id, maxDepth, null);
+  }
+
+  /** 只沿「依据」走的上下游。
+   *
+   * 为什么要另开一套:`upstream`/`downstream` 走的是**全部**引用类型,
+   * 所以「站在谁的肩上」里混进了「参见」和「取代」——
+   * 而**可信度只沿「依据」传递**(`node/src/knowledge.rs:547` 的 credibility_memo
+   * 只遍历 CiteKind::Basis)。混着走会让"继承"这个叙事被稀释,
+   * 也会让人以为"被参见"就等于"撑着我"。
+   *
+   * 基础学科层的依据是严格空的,这条尤其要紧。
+   */
+  upstreamBasis(id, maxDepth = 3) {
+    return this._walk("up", id, maxDepth, "basis");
+  }
+
+  /** 只沿「依据」走的地基方向。 */
+  downstreamBasis(id, maxDepth = 3) {
+    return this._walk("down", id, maxDepth, "basis");
+  }
+
+  /** 上下游遍历。which = "up" | "down";kind 只走某一种引用(不给就是全部)。 */
+  _walk(which, id, maxDepth, kind) {
+    const { up, down } = this.graph();
     const out = [];
     let frontier = [String(id)];
     const seen = new Set(frontier);
+    const keyOf = (e) => (which === "up" ? e.from : String(e.unit));
     for (let depth = 1; depth <= maxDepth && frontier.length; depth++) {
       const next = [];
       for (const f of frontier) {
-        for (const c of down.get(f) || []) {
-          if (seen.has(String(c.unit))) continue;
-          seen.add(String(c.unit));
-          next.push(String(c.unit));
-          out.push({ unit: String(c.unit), depth, via: f, kind: c.kind });
+        const edges = (which === "up" ? up.get(f) : down.get(f)) || [];
+        for (const e of edges) {
+          if (kind && e.kind !== kind) continue;
+          const k = keyOf(e);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          next.push(k);
+          out.push({ unit: k, depth, via: f, kind: e.kind });
         }
       }
       frontier = next;
@@ -305,11 +317,16 @@ class KnowledgeIndex {
 
   /** 缺口:没有任何单元依据它、也没人核验它——可以填的"山谷"。 */
   gaps(opts = {}) {
-    const { byId } = this.graph();
+    const { byId, up } = this.graph();
     const out = [];
     for (const u of this.units) {
       const id = String(u.id);
-      const citedBy = (u.cited_by || []).filter((e) => e.kind === "basis").length;
+      // ⚠ 不能用 `u.cited_by`:RPC 的 /units 列表**不返回** cited_by 字段,
+      //   所以它恒为 undefined ⇒ citedBy 恒为 0 ⇒ 任何"没人核验"的单元
+      //   都被判成缺口,哪怕它被好几个单元依据着。
+      //   (2026-12-20 实测:17 个"缺口"里有 9 个其实有被依据。)
+      //   `up` 这张反向索引是 graph() 建的:key = 被引用的单元,value 里是引用方。
+      const citedBy = (up.get(id) || []).filter((e) => e.kind === "basis").length;
       const passes = Number((u.credibility || {}).passes || 0);
       if (citedBy === 0 && passes === 0) {
         out.push({
@@ -327,7 +344,7 @@ class KnowledgeIndex {
 
   /** 按领域的覆盖情况:每个领域有多少单元、多少已确立、多少无人依据。 */
   coverage() {
-    const { byId } = this.graph();
+    const { byId, up } = this.graph();
     const domains = new Map();
     for (const u of this.units) {
       const d = String(u.domain);
@@ -336,7 +353,8 @@ class KnowledgeIndex {
       e.total += 1;
       e.layers[u.layer] = (e.layers[u.layer] || 0) + 1;
       const passes = Number((u.credibility || {}).passes || 0);
-      const citedBy = (u.cited_by || []).filter((x) => x.kind === "basis").length;
+      // 同上:用反向索引,不用 u.cited_by(RPC 不返回那个字段)
+      const citedBy = (up.get(String(u.id)) || []).filter((x) => x.kind === "basis").length;
       if (passes > 0) e.established += 1;
       if (citedBy === 0 && passes === 0) e.unreferenced += 1;
     }
