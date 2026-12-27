@@ -56,7 +56,7 @@ fi
 [[ "$HEIGHT" =~ ^[0-9]+$ ]] || fail "--height 应为整数"
 
 info "前置检查"
-CUR="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9)"
+CUR="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9 || true)"
 [ -n "$CUR" ] || fail "读不到远端高度"
 echo "  当前高度 $CUR,激活高度 $HEIGHT(还有 $((HEIGHT - CUR)) 块,约 $(( (HEIGHT - CUR) / 3600 )) 小时)"
 [ "$HEIGHT" -gt $((CUR + MIN_LEAD)) ] || fail "激活高度离现在太近(至少要领先 $MIN_LEAD 块),来不及安全重启"
@@ -82,7 +82,8 @@ info "远端版本是否实现了按高度新增领域(要先用 deploy-nodes.sh
 VER_DIR="$(remote "readlink -f $DEPLOY")"
 echo "  远端版本:$VER_DIR"
 for p in 9221 9222 9223 9224; do
-  DOM="$(remote "curl -s --max-time 5 -H 'Accept: application/json' http://127.0.0.1:$p/domains")"
+  # || true:节点刚起或繁忙时 RPC 可能一时不应答;set -e 会因此静默退出。
+  DOM="$(remote "curl -s --max-time 5 -H 'Accept: application/json' http://127.0.0.1:$p/domains" || true)"
   case "$DOM" in
     *'"next"'*) echo "  ✓ :$p /domains 可用" ;;
     *) fail "节点 :$p 没有实现 /domains(老版本):先部署新版本。响应:${DOM:0:120}" ;;
@@ -119,7 +120,7 @@ remote "set -e; cd $DEPLOY/config
 
 on_fail() {
   echo >&2
-  echo "!! 排期中途失败。创世已追加 [[domains]],备份在 config/genesis.toml.bak-$STAMP。" >&2
+  echo "!! 排期中途失败。创世已追加 [[domains]],备份在 config/genesis.toml.bak-${STAMP}。" >&2
   echo "!! 激活高度 $HEIGHT 之前可以安全回退:" >&2
   echo "!!   ssh -p 10022 $HOST 'cd $DEPLOY && cp config/genesis.toml.bak-$STAMP config/genesis.toml && scripts/starter.sh restart'" >&2
 }
@@ -142,9 +143,21 @@ info "重启节点(重放全部历史,约几分钟)"
 #   2026-12-12 的部署失败就是被"status 说停了、其实还在跑"骗过去的。)
 # ⇒ 所以用一道**独立于进程识别**的判据:**链还在不在出块**。
 #   高度在涨 = 还有节点活着 = 停不掉 = 绝不能重启。
-H_PRE="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9)"
+#
+# ⚠ 先停:链在出块就先 stop(否则下面量到的是"还在跑"——节点当然还在出块,
+#   会**永远**拒绝,脚本从没真的重启过。2026-12-27 实测踩到)。
+S_PRE="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9 || true)"
+sleep 8
+S_POST="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9 || true)"
+if [ -n "${S_PRE:-}" ] && [ -n "${S_POST:-}" ] && [ "$S_POST" -gt "$S_PRE" ]; then
+  echo "  链在出块 → 停掉旧节点"
+  remote "cd $DEPLOY && scripts/starter.sh stop" | tail -6 | sed 's/^/  /'
+else
+  echo "  链没在出块 → 跳过 stop"
+fi
+H_PRE="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9 || true)"
 sleep 12
-H_POST="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9)"
+H_POST="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9 || true)"
 echo "  停后高度: ${H_PRE:-?} → ${H_POST:-?}"
 if [ -n "${H_PRE:-}" ] && [ -n "${H_POST:-}" ] && [ "$H_POST" -gt "$H_PRE" ]; then
   echo "!! 停掉之后链还在出块 —— 旧节点**没停掉**(stop 认不出它们)。" >&2
@@ -154,17 +167,21 @@ if [ -n "${H_PRE:-}" ] && [ -n "${H_POST:-}" ] && [ "$H_POST" -gt "$H_PRE" ]; th
   exit 1
 fi
 echo "  旧节点已确认退出(链不再出块)"
-remote "cd $DEPLOY && scripts/starter.sh restart" | tail -6 | sed 's/^/  /'
-remote "cd $DEPLOY && scripts/health-check.sh --level all --retries 60 --interval 6" | tail -3 | sed 's/^/  /' \
+# ⚠ 用 start,不是 restart:前面已经 stop 过并确认停干净了;
+#   restart 里的 stop 会因认不出进程(已经停了)报 "认不出任何 node run 进程" 而失败。
+remote "cd $DEPLOY && scripts/starter.sh start" | tail -6 | sed 's/^/  /'
+# 重放时间随链长增长:294 万块上实测 ~17–20 分钟 ⇒ 6 分钟(retries 60)不够,
+# 会误报"健康检查没通过"。给到 30 分钟(和 deploy-nodes.sh 的 20 分钟同源)。
+remote "cd $DEPLOY && scripts/health-check.sh --level all --retries 300 --interval 6" | tail -3 | sed 's/^/  /' \
   || fail "健康检查没通过;回退:cp config/genesis.toml.bak-$STAMP config/genesis.toml && scripts/starter.sh restart"
 # 重启后高度会**先掉再追上来**(节点要重放全部历史),所以不能直接比大小。
 # 判据是**再等一会儿,它必须自己涨上去**:
 # 停在旧高度不动 = 有旧进程还在写链(危险);
 # 停在新版本重放的高度上不动 = 新版本没在推进(另一回事,健康检查会报)。
 sleep 12
-H_A1="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9)"
+H_A1="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9 || true)"
 sleep 12
-H_A2="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9)"
+H_A2="$(remote "curl -s --max-time 5 $RPC_LOCAL/height" | tr -dc 0-9 || true)"
 echo "  重启后高度: ${H_BEFORE:-?} → ${H_A1:-?} → ${H_A2:-?}"
 if [ -n "${H_A1:-}" ] && [ -n "${H_A2:-}" ] && [ "$H_A2" -le "$H_A1" ]; then
   echo "!! 重启后 24 秒内高度没有增长(${H_A1} → ${H_A2})。" >&2
@@ -180,7 +197,8 @@ info "核对:每个节点都要报同一个领域集合"
 # 而不是"next 里有 3"。到 H* 之后再查一次,那时才应该有 3。
 DOMS=""
 for p in 9221 9222 9223 9224; do
-  DOM="$(remote "curl -s --max-time 5 -H 'Accept: application/json' http://127.0.0.1:$p/domains")"
+  # || true:节点刚起或繁忙时 RPC 可能一时不应答;set -e 会因此静默退出。
+  DOM="$(remote "curl -s --max-time 5 -H 'Accept: application/json' http://127.0.0.1:$p/domains" || true)"
   echo "  :$p $DOM"
   NEXT="$(printf '%s' "$DOM" | sed -n 's/.*"next":\[\([^]]*\)\].*/\1/p')"
   DOMS="$DOMS $NEXT"
@@ -196,8 +214,8 @@ case "$SCHED" in
   *"domain-$DOMAIN_ID@$HEIGHT"*) ;;
   *) fail "时刻表里没有 domain-$DOMAIN_ID@$HEIGHT:$SCHED" ;;
 esac
-H1="$(remote "curl -s $RPC_LOCAL/height" | tr -dc 0-9)"; sleep 10
-H2="$(remote "curl -s $RPC_LOCAL/height" | tr -dc 0-9)"
+H1="$(remote "curl -s $RPC_LOCAL/height" | tr -dc 0-9 || true)"; sleep 10
+H2="$(remote "curl -s $RPC_LOCAL/height" | tr -dc 0-9 || true)"
 echo "  高度 $H1 → $H2(在出块)"
 [ "$H2" -gt "$H1" ] || fail "重启后不出块"
 trap - ERR
